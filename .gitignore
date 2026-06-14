@@ -1,0 +1,15 @@
+# Raw MovieLens dumps (convert to CSV; do not commit the .dat)
+*.dat
+ml-1m/
+*.zip
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

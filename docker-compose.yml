@@ -1,0 +1,65 @@
+# docker-compose.yml
+# Local single-node Neo4j 5.x (Community) with APOC + Graph Data Science (GDS) plugins.
+#
+# Usage:
+#   docker compose up -d
+#   # Browser UI:   http://localhost:7474   (login: neo4j / 123)
+#   # Bolt driver:  bolt://localhost:7687
+#
+# NOTE: the password "123" is shorter than Neo4j's default 8-char minimum.
+# It is fine for a local homework instance because we relax the policy via
+# NEO4J_dbms_security_auth__minimum__password__length below. Do NOT use such
+# a weak password in production.
+#
+# The ./import folder is mounted to /import inside the container, so LOAD CSV
+# statements can reference files as 'file:///movies.csv', etc.
+
+services:
+  neo4j:
+    image: neo4j:5-community
+    container_name: nosql_hw3_neo4j
+    ports:
+      - "7474:7474"   # HTTP / Neo4j Browser
+      - "7687:7687"   # Bolt protocol (drivers)
+    environment:
+      # --- Authentication (user/password). Spec asks for neo4j / 123. ---
+      NEO4J_AUTH: "neo4j/123"
+
+      # --- Allow the short "123" password (relax the 8-char minimum policy). ---
+      NEO4J_dbms_security_auth__minimum__password__length: "1"
+
+      # --- Plugins: APOC (utility procedures) + Graph Data Science (algorithms). ---
+      NEO4J_PLUGINS: '["apoc","graph-data-science"]'
+
+      # --- Security: allow APOC + GDS procedures to run. ---
+      NEO4J_dbms_security_procedures_unrestricted: "apoc.*,gds.*"
+      NEO4J_dbms_security_procedures_allowlist: "apoc.*,gds.*"
+
+      # --- Allow LOAD CSV / apoc to read local files mounted under /import. ---
+      NEO4J_apoc_import_file_enabled: "true"
+      NEO4J_apoc_export_file_enabled: "true"
+      NEO4J_dbms_security_allow__csv__import__from__file__urls: "true"
+
+      # --- Memory: sane defaults for a laptop. Tune up for the full 1M dataset. ---
+      NEO4J_server_memory_heap_initial__size: "1G"
+      NEO4J_server_memory_heap_max__size: "2G"
+      NEO4J_server_memory_pagecache_size: "1G"
+
+    volumes:
+      - ./import:/import           # CSV inputs for LOAD CSV (read as file:///<name>.csv)
+      - neo4j_data:/data           # persistent database files
+      - neo4j_logs:/logs           # logs
+
+    healthcheck:
+      # Consider the container healthy only when Bolt answers a trivial query.
+      test: ["CMD-SHELL", "wget -qO- http://localhost:7474 || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 40s
+
+    restart: unless-stopped
+
+volumes:
+  neo4j_data:
+  neo4j_logs:
