@@ -66,15 +66,21 @@ LIMIT 10;
 // ---------------------------------------------------------------------
 CALL gds.graph.drop('userSimGraph', false) YIELD graphName;
 
+// MEMORY NOTE: the FULL co-rating projection materializes raters^2 rows per movie
+// and OOMs on blockbusters ("transaction.total.max threshold reached" at ~1.4 GiB).
+// Per the spec's mitigation we REDUCE the sample to the first USER_CAP users.
+// Raise the 600 below if your heap allows; lower it if you still hit the limit.
+// We emit BOTH directions (userId <> ) so Dijkstra in Part C can traverse, and
+// keep only pairs sharing >= 2 liked movies (prunes noise and shrinks the graph).
 CALL gds.graph.project.cypher(
   'userSimGraph',
-  // node query: all users
-  'MATCH (u:User) RETURN id(u) AS id',
-  // relationship query: two users who both rated the same movie >= 4,
-  // weighted by how many such co-liked movies they share.
+  'MATCH (u:User) WHERE u.userId <= 600 RETURN id(u) AS id',
   'MATCH (u1:User)-[r1:RATED]->(m:Movie)<-[r2:RATED]-(u2:User)
-   WHERE id(u1) < id(u2) AND r1.rating >= 4 AND r2.rating >= 4
-   RETURN id(u1) AS source, id(u2) AS target, count(m) AS weight'
+   WHERE u1.userId <> u2.userId AND u1.userId <= 600 AND u2.userId <= 600
+     AND r1.rating >= 4 AND r2.rating >= 4
+   WITH id(u1) AS source, id(u2) AS target, count(m) AS weight
+   WHERE weight >= 2
+   RETURN source, target, weight'
 ) YIELD graphName, nodeCount, relationshipCount;
 
 // Detect communities of users with similar tastes.
@@ -115,12 +121,16 @@ ORDER BY size DESC;
 // ---------------------------------------------------------------------
 CALL gds.graph.drop('userCostGraph', false) YIELD graphName;
 
+// Same capped, both-direction sample as Part B, but the edge cost is the INVERSE
+// of shared liked movies (stronger overlap = cheaper hop).
 CALL gds.graph.project.cypher(
   'userCostGraph',
-  'MATCH (u:User) RETURN id(u) AS id',
+  'MATCH (u:User) WHERE u.userId <= 600 RETURN id(u) AS id',
   'MATCH (u1:User)-[r1:RATED]->(m:Movie)<-[r2:RATED]-(u2:User)
-   WHERE id(u1) < id(u2) AND r1.rating >= 4 AND r2.rating >= 4
+   WHERE u1.userId <> u2.userId AND u1.userId <= 600 AND u2.userId <= 600
+     AND r1.rating >= 4 AND r2.rating >= 4
    WITH id(u1) AS source, id(u2) AS target, count(m) AS shared
+   WHERE shared >= 2
    RETURN source, target, 1.0 / shared AS cost'
 ) YIELD graphName, nodeCount, relationshipCount;
 
