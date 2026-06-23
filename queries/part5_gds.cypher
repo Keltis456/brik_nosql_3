@@ -68,7 +68,7 @@ CALL gds.graph.drop('userSimGraph', false) YIELD graphName;
 
 // MEMORY NOTE: the FULL co-rating projection materializes raters^2 rows per movie
 // and OOMs on blockbusters ("transaction.total.max threshold reached" at ~1.4 GiB).
-// Per the spec's mitigation we REDUCE the sample to the first USER_CAP users.
+// To stay within the transaction memory limit we REDUCE the sample to the first USER_CAP users.
 // Raise the 600 below if your heap allows; lower it if you still hit the limit.
 // We emit BOTH directions (userId <> ) so Dijkstra in Part C can traverse, and
 // keep only pairs sharing >= 2 liked movies (prunes noise and shrinks the graph).

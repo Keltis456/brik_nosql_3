@@ -7,7 +7,7 @@
 #   # Bolt driver:  bolt://localhost:7687
 #
 # NOTE: the password "123" is shorter than Neo4j's default 8-char minimum.
-# It is fine for a local homework instance because we relax the policy via
+# It is fine for a local dev instance because we relax the policy via
 # NEO4J_dbms_security_auth__minimum__password__length below. Do NOT use such
 # a weak password in production.
 #
@@ -22,7 +22,7 @@ services:
       - "7474:7474"   # HTTP / Neo4j Browser
       - "7687:7687"   # Bolt protocol (drivers)
     environment:
-      # --- Authentication (user/password). Spec asks for neo4j / 123. ---
+      # --- Authentication (user/password): neo4j / 123. ---
       NEO4J_AUTH: "neo4j/123"
 
       # --- Allow the short "123" password (relax the 8-char minimum policy). ---
